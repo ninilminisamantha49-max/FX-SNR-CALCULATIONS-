@@ -20,11 +20,6 @@
       padding: 20px;
       background: rgba(0,0,0,0.75);
       border-radius: 15px;
-      box-shadow: 0px 0px 20px #000;
-    }
-
-    h1, h2, h3 {
-      color: #00ffcc;
     }
 
     input, select {
@@ -61,58 +56,64 @@
     .active {
       background: #00ffcc;
       color: black;
-      font-weight: bold;
     }
 
     #calcPage, #chartPage {
       display: none;
     }
 
-    #result {
-      margin-top: 12px;
-      font-size: 18px;
+    #chartContainer {
+      position: relative;
     }
 
-    a {
-      color: #00ffcc;
+    #overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 500px;
+      pointer-events: none;
     }
+
+    .line {
+      position: absolute;
+      width: 100%;
+      height: 2px;
+    }
+
+    .sl { background: red; }
+    .tp { background: lime; }
+    .entry { background: yellow; }
+
   </style>
 </head>
 
 <body>
 
-<!-- WELCOME SCREEN -->
+<!-- WELCOME -->
 <div id="welcome" class="box">
-
-  <h1>⚡ FX SNR CALCULATIONS ⚡</h1>
-
-  <p>Select Currency Pair</p>
+  <h1>FX SNR CALCULATIONS</h1>
 
   <select id="pairSelect">
     <option value="EURUSD">EURUSD</option>
-    <option value="XAUUSD">XAUUSD (Gold)</option>
+    <option value="XAUUSD">XAUUSD</option>
     <option value="BTCUSD">BTCUSD</option>
   </select>
 
   <br><br>
-
   <button onclick="startApp()">Start</button>
-
 </div>
 
-<!-- MAIN APP -->
+<!-- APP -->
 <div id="app" style="display:none;">
 
-  <!-- TABS -->
   <div class="tabs">
     <div class="tab active" onclick="showTab('calcPage', this)">Calculations</div>
     <div class="tab" onclick="showTab('chartPage', this)">Chart</div>
   </div>
 
-  <!-- CALCULATOR -->
+  <!-- CALC -->
   <div id="calcPage" class="box">
-
-    <h2>Calculations</h2>
 
     <input type="number" id="entry" placeholder="Entry Price">
     <input type="number" id="sl" placeholder="Stop Loss">
@@ -123,14 +124,16 @@
 
     <div id="result"></div>
 
-    <br>
     <p>Support: <a href="https://t.me/+94757186525">Telegram</a></p>
 
   </div>
 
   <!-- CHART -->
   <div id="chartPage">
-    <div id="chart"></div>
+    <div id="chartContainer">
+      <div id="chart"></div>
+      <div id="overlay"></div>
+    </div>
   </div>
 
 </div>
@@ -142,7 +145,7 @@
 let selectedPair = "EURUSD";
 let symbol;
 
-// START APP
+// START
 function startApp(){
 
   selectedPair = document.getElementById("pairSelect").value;
@@ -157,7 +160,7 @@ function startApp(){
   loadChart();
 }
 
-// TAB SWITCH
+// TAB
 function showTab(page, el){
 
   document.getElementById("calcPage").style.display = "none";
@@ -167,11 +170,11 @@ function showTab(page, el){
 
   let tabs = document.getElementsByClassName("tab");
   for(let t of tabs) t.classList.remove("active");
-
   el.classList.add("active");
+
 }
 
-// LOAD LIVE CHART
+// LOAD CHART
 function loadChart(){
 
   document.getElementById("chart").innerHTML = "";
@@ -186,9 +189,10 @@ function loadChart(){
     "style": "1",
     "container_id": "chart"
   });
+
 }
 
-// CALCULATION (ACCURATE)
+// CALC (MT5 STYLE)
 function calculate(){
 
   let entry = parseFloat(document.getElementById("entry").value);
@@ -219,23 +223,43 @@ function calculate(){
   let slPips = Math.abs(entry - sl) / pipSize;
   let tpPips = Math.abs(entry - tp) / pipSize;
 
-  // REAL pip value
-  let pipValue = (pipSize / entry) * contractSize * lot;
-
-  let slUSD = slPips * pipValue;
-  let tpUSD = tpPips * pipValue;
+  let slUSD = Math.abs(entry - sl) * lot * contractSize;
+  let tpUSD = Math.abs(tp - entry) * lot * contractSize;
 
   document.getElementById("result").innerHTML =
     "SL Pips: " + slPips.toFixed(2) + "<br>" +
-    "TP Pips: " + tpPips.toFixed(2) + "<br>" +
-    "Pip Value ($): " + pipValue.toFixed(4) + "<br><br>" +
+    "TP Pips: " + tpPips.toFixed(2) + "<br><br>" +
     "SL Loss ($): " + slUSD.toFixed(2) + "<br>" +
     "TP Profit ($): " + tpUSD.toFixed(2);
+
+  drawLines(entry, sl, tp);
+}
+
+// DRAW LINES (visual guide)
+function drawLines(entry, sl, tp){
+
+  let overlay = document.getElementById("overlay");
+  overlay.innerHTML = "";
+
+  let entryLine = document.createElement("div");
+  entryLine.className = "line entry";
+  entryLine.style.top = "50%";
+
+  let slLine = document.createElement("div");
+  slLine.className = "line sl";
+  slLine.style.top = "60%";
+
+  let tpLine = document.createElement("div");
+  tpLine.className = "line tp";
+  tpLine.style.top = "40%";
+
+  overlay.appendChild(entryLine);
+  overlay.appendChild(slLine);
+  overlay.appendChild(tpLine);
 }
 
 // AUTO UPDATE
 setInterval(() => {
-
   let entry = document.getElementById("entry").value;
   let sl = document.getElementById("sl").value;
   let tp = document.getElementById("tp").value;
@@ -244,13 +268,11 @@ setInterval(() => {
   if(entry && sl && tp && lot){
     calculate();
   }
-
 }, 1000);
 
-// DEFAULT TAB
 document.getElementById("calcPage").style.display = "block";
 
 </script>
 
 </body>
-  </html>
+</html>
