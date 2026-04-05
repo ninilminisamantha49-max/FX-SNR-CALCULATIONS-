@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>FX SNR Calculations</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: white;
+      text-align: center;
+    }
+
+    .box {
+      max-width: 420px;
+      margin: auto;
+      margin-top: 40px;
+      padding: 20px;
+      background: rgba(0,0,0,0.75);
+      border-radius: 15px;
+      box-shadow: 0px 0px 20px #000;
+    }
+
+    h1, h2, h3 {
+      color: #00ffcc;
+    }
+
+    input, select {
+      width: 90%;
+      padding: 10px;
+      margin: 8px;
+      border-radius: 8px;
+      border: none;
+      font-size: 16px;
+    }
+
+    button {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 10px;
+      background: #00ffcc;
+      font-size: 16px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .tabs {
+      display: flex;
+      margin-top: 10px;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 12px;
+      cursor: pointer;
+      background: #111;
+    }
+
+    .active {
+      background: #00ffcc;
+      color: black;
+      font-weight: bold;
+    }
+
+    #calcPage, #chartPage {
+      display: none;
+    }
+
+    #result {
+      margin-top: 12px;
+      font-size: 18px;
+    }
+
+    a {
+      color: #00ffcc;
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- WELCOME SCREEN -->
+<div id="welcome" class="box">
+
+  <h1>⚡ FX SNR CALCULATIONS ⚡</h1>
+
+  <p>Select Currency Pair</p>
+
+  <select id="pairSelect">
+    <option value="EURUSD">EURUSD</option>
+    <option value="XAUUSD">XAUUSD (Gold)</option>
+    <option value="BTCUSD">BTCUSD</option>
+  </select>
+
+  <br><br>
+
+  <button onclick="startApp()">Start</button>
+
+</div>
+
+<!-- MAIN APP -->
+<div id="app" style="display:none;">
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('calcPage', this)">Calculations</div>
+    <div class="tab" onclick="showTab('chartPage', this)">Chart</div>
+  </div>
+
+  <!-- CALCULATOR -->
+  <div id="calcPage" class="box">
+
+    <h2>Calculations</h2>
+
+    <input type="number" id="entry" placeholder="Entry Price">
+    <input type="number" id="sl" placeholder="Stop Loss">
+    <input type="number" id="tp" placeholder="Take Profit">
+    <input type="number" id="lot" placeholder="Lot Size">
+
+    <button onclick="calculate()">Calculate</button>
+
+    <div id="result"></div>
+
+    <br>
+    <p>Support: <a href="https://t.me/YourNumber">Telegram</a></p>
+
+  </div>
+
+  <!-- CHART -->
+  <div id="chartPage">
+    <div id="chart"></div>
+  </div>
+
+</div>
+
+<script src="https://s3.tradingview.com/tv.js"></script>
+
+<script>
+
+let selectedPair = "EURUSD";
+let symbol;
+
+// START APP
+function startApp(){
+
+  selectedPair = document.getElementById("pairSelect").value;
+
+  if(selectedPair === "EURUSD") symbol = "FX:EURUSD";
+  if(selectedPair === "XAUUSD") symbol = "OANDA:XAUUSD";
+  if(selectedPair === "BTCUSD") symbol = "BINANCE:BTCUSDT";
+
+  document.getElementById("welcome").style.display = "none";
+  document.getElementById("app").style.display = "block";
+
+  loadChart();
+}
+
+// TAB SWITCH
+function showTab(page, el){
+
+  document.getElementById("calcPage").style.display = "none";
+  document.getElementById("chartPage").style.display = "none";
+
+  document.getElementById(page).style.display = "block";
+
+  let tabs = document.getElementsByClassName("tab");
+  for(let t of tabs) t.classList.remove("active");
+
+  el.classList.add("active");
+}
+
+// LOAD LIVE CHART
+function loadChart(){
+
+  document.getElementById("chart").innerHTML = "";
+
+  new TradingView.widget({
+    "width": "100%",
+    "height": 500,
+    "symbol": symbol,
+    "interval": "15",
+    "timezone": "Asia/Colombo",
+    "theme": "dark",
+    "style": "1",
+    "container_id": "chart"
+  });
+}
+
+// CALCULATION (ACCURATE)
+function calculate(){
+
+  let entry = parseFloat(document.getElementById("entry").value);
+  let sl = parseFloat(document.getElementById("sl").value);
+  let tp = parseFloat(document.getElementById("tp").value);
+  let lot = parseFloat(document.getElementById("lot").value);
+
+  if(!entry || !sl || !tp || !lot){
+    document.getElementById("result").innerHTML = "⚠️ Fill all fields!";
+    return;
+  }
+
+  let pipSize, contractSize;
+
+  if (selectedPair === "EURUSD") {
+    pipSize = 0.0001;
+    contractSize = 100000;
+  }
+  else if (selectedPair === "XAUUSD") {
+    pipSize = 0.1;
+    contractSize = 100;
+  }
+  else if (selectedPair === "BTCUSD") {
+    pipSize = 1;
+    contractSize = 1;
+  }
+
+  let slPips = Math.abs(entry - sl) / pipSize;
+  let tpPips = Math.abs(entry - tp) / pipSize;
+
+  // REAL pip value
+  let pipValue = (pipSize / entry) * contractSize * lot;
+
+  let slUSD = slPips * pipValue;
+  let tpUSD = tpPips * pipValue;
+
+  document.getElementById("result").innerHTML =
+    "SL Pips: " + slPips.toFixed(2) + "<br>" +
+    "TP Pips: " + tpPips.toFixed(2) + "<br>" +
+    "Pip Value ($): " + pipValue.toFixed(4) + "<br><br>" +
+    "SL Loss ($): " + slUSD.toFixed(2) + "<br>" +
+    "TP Profit ($): " + tpUSD.toFixed(2);
+}
+
+// AUTO UPDATE
+setInterval(() => {
+
+  let entry = document.getElementById("entry").value;
+  let sl = document.getElementById("sl").value;
+  let tp = document.getElementById("tp").value;
+  let lot = document.getElementById("lot").value;
+
+  if(entry && sl && tp && lot){
+    calculate();
+  }
+
+}, 1000);
+
+// DEFAULT TAB
+document.getElementById("calcPage").style.display = "block";
+
+</script>
+
+</body>
+  </html>
